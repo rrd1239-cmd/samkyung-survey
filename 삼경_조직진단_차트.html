@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>삼경 조직진단 설문 결과</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #f7f6f3; color: #2c2c2a; padding: 24px; font-size: 14px; }
+  h1 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+  .subtitle { font-size: 12px; color: #888780; margin-bottom: 20px; }
+  .top-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  .card { background: #fff; border: 0.5px solid #e0dfd8; border-radius: 12px; padding: 16px; }
+  .card-label { font-size: 11px; font-weight: 600; color: #888780; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 14px; font-size: 11px; color: #5f5e5a; align-items: center; }
+  .ldot { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 3px; vertical-align: middle; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .tab { font-size: 11px; padding: 5px 12px; border-radius: 20px; border: 0.5px solid #ccc; background: transparent; color: #5f5e5a; cursor: pointer; transition: all .15s; }
+  .tab:hover { border-color: #534AB7; color: #534AB7; }
+  .tab.active { background: #534AB7; color: #EEEDFE; border-color: #534AB7; }
+  .cat-avg { font-size: 13px; color: #5f5e5a; margin-bottom: 12px; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .donut-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 10px; font-size: 11px; color: #5f5e5a; }
+  @media (max-width: 600px) { .top-grid { grid-template-columns: 1fr; } body { padding: 14px; } }
+</style>
+</head>
+<body>
+
+<h1>📊 삼경 조직진단 설문 결과</h1>
+<p class="subtitle">응답 인원: 15명 &nbsp;·&nbsp; 평가 척도: 5점 만점 &nbsp;·&nbsp; 총 122개 문항 &nbsp;·&nbsp; 8개 카테고리</p>
+
+<div class="top-grid">
+  <div class="card">
+    <p class="card-label">카테고리별 평균 점수 (5점 만점)</p>
+    <div style="position:relative;height:220px">
+      <canvas id="radarChart" role="img" aria-label="8개 카테고리 평균 점수 레이더 차트"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <p class="card-label">응답자 직급 구성 (총 15명)</p>
+    <div style="position:relative;height:170px">
+      <canvas id="donutChart" role="img" aria-label="직급별 응답자 구성 도넛 차트"></canvas>
+    </div>
+    <div class="donut-legend" id="donut-legend"></div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px">
+  <div class="legend">
+    <span style="font-weight:600;color:#2c2c2a">응답 분포</span>
+    <span><span class="ldot" style="background:#534AB7"></span>매우그렇다</span>
+    <span><span class="ldot" style="background:#AFA9EC"></span>그렇다</span>
+    <span><span class="ldot" style="background:#B4B2A9"></span>보통이다</span>
+    <span><span class="ldot" style="background:#F0997B"></span>아니다</span>
+    <span><span class="ldot" style="background:#D85A30"></span>매우아니다</span>
+    <span style="border-left:1px solid #e0dfd8;padding-left:12px;color:#aaa;font-size:10px">막대에 마우스 올리면 평균점수 확인</span>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+</div>
+
+<script>
+const CATS=[
+{name:'1. 경영철학과 전략',avg:3.55,items:[
+['명확한 비전이 있다',3.53,[3,3,8,1,0]],
+['기업이념(경영철학)이 있다',3.73,[3,5,7,0,0]],
+['사원정신·행동규범이 있다',3.53,[3,4,6,2,0]],
+['이념·정신을 교육·홍보',3.20,[3,1,8,2,1]],
+['경영진이 멀리 내다본다',3.53,[3,5,4,3,0]],
+['경영진 일관성 있는 정책',3.67,[3,5,6,1,0]],
+['경영진이 신뢰를 얻는다',3.53,[3,3,8,1,0]],
+['경영진 대외 인정도',3.80,[3,6,6,0,0]],
+['환경변화 잘 분석한다',3.47,[2,3,10,0,0]],
+['장기적 발전전략 보유',3.80,[2,8,5,0,0]],
+['경영방침·전략 발표',3.40,[2,3,9,1,0]],
+['협력사 관계 관리',3.67,[2,7,5,1,0]],
+['외부기관 협조체계',3.60,[2,6,6,1,0]],
+['고객만족 강조',3.87,[4,5,6,0,0]],
+['고객만족도 주기 측정',3.47,[3,3,7,2,0]],
+['고객약속 최우선시',3.73,[3,6,5,1,0]],
+['고객의견 제도적 청취',3.67,[3,5,6,1,0]],
+['고객만족 투자',3.93,[4,6,5,0,0]],
+['개선과 혁신 존중',3.33,[3,2,8,1,1]],
+['장기적 변화 시도',3.60,[2,5,8,0,0]],
+['업무프로세스 단축',3.27,[3,0,11,0,1]],
+['직원 변화 참여 유도',3.25,[2,3,9,1,1]],
+['변화에 평가·보상 연계',3.20,[3,3,5,2,2]],
+]},
+{name:'2. 업무수행·조직특성',avg:3.39,items:[
+['의사결정권 위임',3.33,[2,3,8,2,0]],
+['실무자 재량권',3.60,[3,3,9,0,0]],
+['보고·결재 신속',3.80,[3,7,4,1,0]],
+['사원의 경영계획 참여',3.13,[2,2,8,2,1]],
+['제안제도 활성화',3.20,[2,4,5,3,1]],
+['정보시스템 통한 공유',3.25,[1,4,9,2,0]],
+['사내정보화 장비·지원',3.67,[2,6,7,0,0]],
+['부서조직 적정성',3.60,[2,5,8,0,0]],
+['부서간 업무협조',3.33,[3,2,7,3,0]],
+['크로스팀 프로젝트',3.07,[1,2,9,3,0]],
+['타부서 목표 인식 공유',3.31,[2,3,9,2,0]],
+['지원부서 내부고객 대우',3.40,[2,4,7,2,0]],
+['팀 구성원 상호보완',3.33,[1,4,9,1,0]],
+['팀원이 목표를 안다',3.60,[2,7,4,2,0]],
+['업무중복·시너지부족(역)',3.00,[1,3,7,3,1]],
+['팀내 의사결정 효과',3.33,[2,3,8,2,0]],
+['팀원 상호 아낌',3.67,[3,5,6,1,0]],
+]},
+{name:'3. 리더십',avg:3.52,items:[
+['나의 롤모델이다',3.47,[3,3,7,2,0]],
+['목적의식·열중 유도',3.33,[2,5,4,4,0]],
+['발전방향 항상 염두',4.00,[6,4,4,1,0]],
+['비전으로 부하를 이끈다',3.47,[3,3,7,2,0]],
+['고객이 누군지 알고 행동',3.67,[2,7,5,1,0]],
+['사내에서 인정받는다',3.62,[4,3,8,1,0]],
+['새로운 변화를 추구한다',3.47,[2,3,10,0,0]],
+['고과를 개발수단으로 본다',3.47,[2,4,8,1,0]],
+['팀원 개개인 욕구 파악',3.13,[2,3,6,3,1]],
+['칭찬을 아끼지 않는다',3.60,[4,3,6,2,0]],
+]},
+{name:'4. 인사관리',avg:3.19,items:[
+['명확한 인사정책',3.27,[3,1,8,3,0]],
+['비전·철학 기반 인사',3.40,[2,3,9,1,0]],
+['인사제도 적절한 개선',3.47,[3,4,5,3,0]],
+['인재이탈 방지(역)',3.07,[1,4,5,5,0]],
+['우수인재 확보 노력',3.38,[2,5,7,1,0]],
+['적성 고려 배치',3.40,[2,3,9,1,0]],
+['경력개발 순환배치',3.00,[1,3,8,1,2]],
+['승진소요년수 적정',3.33,[2,4,6,3,0]],
+['승진=능력·업적 기준',3.67,[2,6,7,0,0]],
+['우수인재 발탁 제도',3.20,[2,2,8,3,0]],
+['평가기준 명확성',3.33,[2,2,10,1,0]],
+['평가 정확성',3.27,[2,2,9,2,0]],
+['고과 절차 인지도',3.12,[1,3,10,1,1]],
+['고과 의문 제기 가능',3.13,[1,3,9,1,1]],
+['고과 결과 적절성',3.33,[1,4,9,1,0]],
+['고과 나눠먹기(역)',2.73,[1,1,7,5,1]],
+['평가 결과 적절',3.53,[2,4,9,0,0]],
+['성과 대비 급여',3.19,[2,2,9,3,0]],
+['능력·근속 대비 급여',3.40,[2,3,9,1,0]],
+['동종업계 급여 수준',2.93,[1,1,10,2,1]],
+['그룹내 급여 수준',2.93,[1,1,9,4,0]],
+['현재 급여 만족도',3.20,[2,2,8,3,0]],
+['상여·인센티브 기준',3.12,[3,3,5,3,2]],
+['기여도=높은 급여',3.53,[3,4,6,2,0]],
+['철학=높은 급여',3.53,[2,5,7,1,0]],
+['비금전적 인정 제도',3.60,[3,6,4,1,1]],
+['능력개발 투자',3.13,[2,2,8,2,1]],
+['교육-전략 연계',3.00,[2,1,8,3,1]],
+['교육 요구 반영',2.93,[2,1,7,4,1]],
+['교육성과 평가',2.93,[2,1,7,4,1]],
+['교육-인사 연계',2.93,[2,1,7,4,1]],
+['상사의 부하 육성',3.27,[2,2,9,2,0]],
+['사외 교육 활용',2.87,[2,2,4,6,1]],
+['신입사원 교육 효과',3.00,[3,0,7,4,1]],
+['교육기회 공평성',3.33,[2,2,10,1,0]],
+['능력주의→단합문제(역)',2.80,[1,1,9,2,2]],
+['근무환경 쾌적',3.07,[2,3,5,4,1]],
+['사원만족 향상 노력',3.47,[2,4,8,1,0]],
+['고충처리 원활',3.27,[2,2,9,2,0]],
+['회사-사원 신뢰',3.40,[2,3,9,1,0]],
+['복리후생 만족',3.07,[2,2,6,5,0]],
+['임원 수(참고)',3.33,[2,4,7,1,1]],
+['직원 수(참고)',2.87,[1,2,7,4,1]],
+['팀 인원=업무량(참고)',2.80,[1,0,10,3,1]],
+]},
+{name:'5. 나의 생각과 행동',avg:3.69,items:[
+['업무 흥미·만족',3.60,[3,4,7,1,0]],
+['자부심·애사심',3.67,[3,5,6,1,0]],
+['자발적 업무·동료 배려',4.00,[5,6,3,1,0]],
+['업무외 활동 참여',3.73,[3,6,5,1,0]],
+['직접 문제해결 의지',3.93,[4,6,5,0,0]],
+['새로운 것 시도',3.44,[2,5,8,0,1]],
+['변화 적극 수용',3.73,[2,8,4,1,0]],
+['분야 최고 전문가 지향',3.67,[4,3,7,1,0]],
+['끊임없는 학습',3.73,[4,4,6,1,0]],
+['창조적 노력',3.33,[2,5,5,2,1]],
+['타인 입장 존중',3.87,[2,10,2,1,0]],
+['미래지향적 노력',3.60,[4,2,8,1,0]],
+['팀웍 우선시',3.80,[2,8,5,0,0]],
+['갈등 건설적 해결',3.67,[3,5,6,1,0]],
+['비전 신뢰·실천',3.53,[3,4,6,2,0]],
+['리더십 신뢰·실천',3.53,[4,1,9,1,0]],
+['고객존중 마인드',3.80,[3,6,6,0,0]],
+['업무지식 자부심',3.80,[3,6,6,0,0]],
+]},
+{name:'6. 가치관·공감',avg:3.23,items:[
+['현재 고생=미래 투자',4.00,[4,7,4,0,0]],
+['개인이익>조직이익',2.80,[1,2,7,3,2]],
+['조직통일성 존중',3.40,[2,4,7,2,0]],
+['갈등=장애(역)',2.73,[1,1,7,5,1]],
+['성장보다 분배',3.40,[1,5,8,1,0]],
+['여가>급여',3.00,[1,1,10,3,0]],
+['가정보다 일(역)',3.00,[1,3,7,5,0]],
+['능력 기반 급여 찬성',3.33,[3,2,7,3,0]],
+['인간미>급여',3.44,[2,4,9,1,0]],
+['한국의 장래는 밝다',3.19,[2,2,9,3,0]],
+]},
+{name:'7. 종합 평가',avg:3.56,items:[
+['안정적인 기업이다',3.33,[1,6,6,1,1]],
+['날로 발전하고 있다',3.87,[3,8,3,1,0]],
+['고객의 신뢰를 받는다',3.80,[3,6,6,0,0]],
+['훌륭한 기술 보유',3.56,[3,4,8,1,0]],
+['우수한 인재가 많다',3.40,[3,1,10,1,0]],
+['사원들의 사기가 높다',3.20,[3,0,9,3,0]],
+['어려운 상황에 있다',3.27,[2,1,11,1,0]],
+['많은 변화가 요구된다',3.88,[5,4,7,0,0]],
+['그룹·사회 발전 기여',3.73,[4,3,8,0,0]],
+['그룹에 자부심이 있다',3.53,[3,4,7,0,1]],
+]},
+{name:'8. 회사 수준',avg:3.00,items:[
+['고객 만족도',3.00,[0,0,9,0,0]],
+['품질 수준',3.00,[0,0,10,0,0]],
+['서비스 수준',3.00,[0,0,10,0,0]],
+['판매력(시장개척)',3.00,[0,0,9,0,0]],
+['시장 점유율',3.00,[0,0,8,0,0]],
+['신제품 개발력',3.00,[0,0,7,0,0]],
+['프로젝트관리력',3.00,[0,0,9,0,0]],
+['가격경쟁력',3.00,[0,0,8,0,0]],
+['생산성',3.00,[0,0,10,0,0]],
+['성장률',3.00,[0,0,10,0,0]],
+['수익성',3.00,[0,0,10,0,0]],
+['자금력',3.00,[0,0,11,0,0]],
+['투자 신용도',3.00,[0,0,8,0,0]],
+]},
+];
+
+const DCOLS=['#534AB7','#AFA9EC','#B4B2A9','#F0997B','#D85A30'];
+const DLBLS=['매우그렇다','그렇다','보통이다','아니다','매우아니다'];
+const RADAR_LBLS=['경영철학·전략','업무수행·조직','리더십','인사관리','나의 태도','가치관','종합평가','회사수준'];
+const DONUT_DATA=[
+  {label:'대리',n:5,color:'#534AB7'},
+  {label:'부/차장',n:4,color:'#7F77DD'},
+  {label:'임원',n:2,color:'#AFA9EC'},
+  {label:'과장',n:2,color:'#1D9E75'},
+  {label:'사원',n:2,color:'#5DCAA5'},
+];
+
+function gc(avg){
+  if(avg>=4.0)return'#1D9E75';
+  if(avg>=3.5)return'#7F77DD';
+  if(avg>=3.0)return'#EF9F27';
+  return'#D85A30';
+}
+
+const chartInst={};
+
+new Chart(document.getElementById('radarChart'),{
+  type:'radar',
+  data:{
+    labels:RADAR_LBLS,
+    datasets:[{
+      label:'평균',
+      data:CATS.map(c=>c.avg),
+      borderColor:'#534AB7',
+      backgroundColor:'rgba(83,74,183,0.12)',
+      borderWidth:2,
+      pointBackgroundColor:CATS.map(c=>gc(c.avg)),
+      pointBorderColor:'#fff',
+      pointBorderWidth:1.5,
+      pointRadius:5,
+    }]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw.toFixed(2)}점`}}},
+    scales:{r:{min:2,max:5,ticks:{stepSize:1,font:{size:9},color:'#888780',backdropColor:'transparent'},grid:{color:'rgba(136,135,128,0.2)'},angleLines:{color:'rgba(136,135,128,0.2)'},pointLabels:{font:{size:10},color:'#5F5E5A'}}}
+  }
+});
+
+new Chart(document.getElementById('donutChart'),{
+  type:'doughnut',
+  data:{
+    labels:DONUT_DATA.map(d=>d.label),
+    datasets:[{data:DONUT_DATA.map(d=>d.n),backgroundColor:DONUT_DATA.map(d=>d.color),borderWidth:0,hoverOffset:4}]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,cutout:'62%',
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${ctx.raw}명 (${Math.round(ctx.raw/15*100)}%)`}}}
+  }
+});
+
+const leg=document.getElementById('donut-legend');
+DONUT_DATA.forEach(d=>{
+  const s=document.createElement('span');
+  s.style.cssText='display:flex;align-items:center;gap:4px';
+  s.innerHTML=`<span style="width:10px;height:10px;border-radius:2px;background:${d.color};display:inline-block;flex-shrink:0"></span>${d.label} <strong>${d.n}명</strong>&thinsp;(${Math.round(d.n/15*100)}%)`;
+  leg.appendChild(s);
+});
+
+const tc=document.getElementById('tabs');
+const pc=document.getElementById('panels');
+CATS.forEach((cat,i)=>{
+  const btn=document.createElement('button');
+  btn.className='tab'+(i===0?' active':'');
+  btn.textContent=cat.name;
+  btn.onclick=()=>switchTab(i);
+  tc.appendChild(btn);
+
+  const panel=document.createElement('div');
+  panel.id='panel-'+i;
+  panel.className='panel'+(i===0?' active':'');
+
+  const info=document.createElement('p');
+  info.className='cat-avg';
+  const col=gc(cat.avg);
+  info.innerHTML=`카테고리 평균&nbsp;<strong style="color:${col};font-size:15px">${cat.avg.toFixed(2)}</strong><span style="color:#aaa;font-size:11px">점 / 5점</span>&nbsp;&nbsp;·&nbsp;&nbsp;${cat.items.length}개 문항`;
+  panel.appendChild(info);
+
+  const h=cat.items.length*30+70;
+  const wr=document.createElement('div');
+  wr.style.cssText=`position:relative;height:${h}px`;
+  const cv=document.createElement('canvas');
+  cv.id='chart-'+i;
+  cv.setAttribute('role','img');
+  cv.setAttribute('aria-label',cat.name+' 문항별 응답 분포 차트');
+  wr.appendChild(cv);
+  panel.appendChild(wr);
+  pc.appendChild(panel);
+});
+
+function buildCatChart(idx){
+  if(chartInst[idx])return;
+  const cat=CATS[idx];
+  const datasets=DLBLS.map((lbl,di)=>({
+    label:lbl,
+    data:cat.items.map(it=>{
+      const c=it[2];
+      const total=c.reduce((a,b)=>a+b,0)||1;
+      return parseFloat((c[di]/total*100).toFixed(1));
+    }),
+    backgroundColor:DCOLS[di],
+    borderWidth:0,
+    barThickness:18,
+  }));
+  chartInst[idx]=new Chart(document.getElementById('chart-'+idx),{
+    type:'bar',
+    data:{labels:cat.items.map(it=>it[0]),datasets},
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{
+          title:ctx=>[ctx[0].label,`평균 ${cat.items[ctx[0].dataIndex][1].toFixed(2)}점`],
+          label:ctx=>`${ctx.dataset.label}: ${ctx.raw.toFixed(0)}%`,
+        }}
+      },
+      scales:{
+        x:{stacked:true,max:100,ticks:{font:{size:10},color:'#888780',callback:v=>v+'%'},grid:{color:'rgba(136,135,128,0.1)'},border:{display:false}},
+        y:{stacked:true,ticks:{font:{size:11},color:'#5F5E5A'},grid:{display:false},border:{display:false}}
+      }
+    }
+  });
+}
+
+function switchTab(idx){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.className='tab'+(i===idx?' active':''));
+  document.querySelectorAll('.panel').forEach(p=>p.className='panel');
+  document.getElementById('panel-'+idx).className='panel active';
+  buildCatChart(idx);
+}
+
+buildCatChart(0);
+</script>
+</body>
+</html>
